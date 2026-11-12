@@ -40,11 +40,11 @@
   <div class="wrap">
     <h1>True Odds Dashboard</h1>
     <div class="header">
-      <button class="sport-btn active" data-sport="baseball_mlb">MLB</button>
-      <button class="sport-btn" data-sport="americanfootball_nfl">NFL</button>
-      <button class="sport-btn" data-sport="americanfootball_ncaaf">NCAAF</button>
+      <button class="sport-btn active" data-sport="americanfootball_nfl">NFL</button>
       <button class="sport-btn" data-sport="icehockey_nhl">NHL</button>
       <button class="sport-btn" data-sport="basketball_nba">NBA</button>
+      <button class="sport-btn" data-sport="americanfootball_ncaaf">NCAAF</button>
+      <button class="sport-btn" data-sport="basketball_ncaab">NCAAM</button>
       <span class="status" id="status"></span>
     </div>
     <div class="filter-note">Only books with vig under 5.5% included in true odds calculation.</div>
@@ -201,7 +201,7 @@
         loadSport(btn.dataset.sport);
       });
     });
-    loadSport('baseball_mlb');
+    loadSport('americanfootball_nfl');
   </script>
 </body>
 </html>

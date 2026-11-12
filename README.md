@@ -1,6 +1,6 @@
 # True Odds Betting Lines
 
-A lightweight Flask app that pulls sportsbook odds from [The Odds API](https://the-odds-api.com) and calculates **vig-free "true odds"** for MLB, NFL, NCAAF, NHL, and NBA — displayed in American odds format on a mobile-friendly dashboard.
+A lightweight Flask app that pulls sportsbook odds from [The Odds API](https://the-odds-api.com) and calculates **vig-free "true odds"** for the NFL, NHL, NBA, NCAAF, and NCAA men's basketball — displayed in American odds format on a mobile-friendly dashboard.
 
 **Live:** https://true-odds-betting-lines.onrender.com
 
@@ -115,7 +115,7 @@ Both constants are at the top of the `<script>` block in `static/index.html`:
 To add a sport, add one button to the header with the matching Odds API sport key — the rest of the pipeline is sport-agnostic:
 
 ```html
-<button class="sport-btn" data-sport="basketball_ncaab">NCAAB</button>
+<button class="sport-btn" data-sport="baseball_mlb">MLB</button>
 ```
 
 ---
