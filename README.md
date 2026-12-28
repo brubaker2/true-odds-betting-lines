@@ -35,6 +35,18 @@ If no book clears the vig filter for a given market, that cell reads **"Filtered
 
 ---
 
+### First 10 minutes (NHL)
+
+Each NHL card has a **First 10 min goal** button for pricing "goal in the first 10 minutes" bets. The Odds API has no market for that, so it's estimated:
+
+1. Fetch that game's first-period totals (`alternate_totals_p1`) and keep the over/under 0.5 line.
+2. Remove the vig by averaging and normalizing, as above, to get the chance of a scoreless first period. These lines carry more vig, so the cap is 8% instead of 5.5%.
+3. Take the square root for the chance of no goal in the first 10 minutes.
+
+Step 3 assumes goals are spread evenly over the period, so treat the result as a rough check, not a true fair line.
+
+---
+
 ## Project structure
 
 ```
@@ -94,6 +106,8 @@ On iPhone, open the Render URL in Safari and use **Share → Add to Home Screen*
 
 The free tier allows **500 credits/month**. Each fresh load costs **3 credits per sport** — one for each of `h2h`, `spreads`, and `totals`.
 
+The NHL **First 10 min goal** button costs **1 more credit per game**, only when clicked. The result is reused for 15 minutes or until the page reloads.
+
 Two caching layers keep this down:
 
 - **In-memory** — switching between tabs you've already loaded costs nothing.
@@ -105,11 +119,12 @@ A full sweep of all five tabs is 15 credits, so roughly 33 sweeps per month on t
 
 ## Configuration
 
-Both constants are at the top of the `<script>` block in `static/index.html`:
+These constants are at the top of the `<script>` block in `static/index.html`:
 
 | Constant | Default | Effect |
 |---|---|---|
 | `MAX_VIG` | `1.055` | Vig ceiling for including a book. Lower = stricter, fewer books, more "Filtered out." |
+| `P1_MAX_VIG` | `1.08` | Vig ceiling for the first-period 0.5 lines behind the NHL first-10-minutes estimate. |
 | `CACHE_TTL` | `15 * 60 * 1000` | How long cached odds stay valid, in milliseconds. |
 
 To add a sport, add one button to the header with the matching Odds API sport key — the rest of the pipeline is sport-agnostic:

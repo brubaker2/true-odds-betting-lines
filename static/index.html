@@ -33,6 +33,9 @@
     .neg { color: #1a1a1a; }
     .na { font-size: 13px; color: #bbb; }
     .books-count { font-size: 11px; color: #bbb; margin-top: 8px; }
+    .f10 { margin-top: 10px; font-size: 13px; color: #555; }
+    .f10-btn { font-size: 12px; padding: 5px 10px; border-radius: 8px; border: 1px solid #ccc; background: #fff; color: #555; cursor: pointer; }
+    .f10-note { font-size: 11px; color: #999; margin-top: 4px; }
     @media (max-width: 480px) { .markets { grid-template-columns: 1fr; } }
   </style>
 </head>
@@ -54,6 +57,9 @@
     const cache = {};
     const MAX_VIG = 1.055;
     const CACHE_TTL = 15 * 60 * 1000;
+    // First-period 0.5 lines carry more vig than main markets, so they get a looser cap.
+    const P1_MAX_VIG = 1.08;
+    const first10Cache = {};
     function lsGet(sport) {
       try {
         const raw = localStorage.getItem('odds_' + sport);
@@ -137,6 +143,50 @@
       }
       return { outcomes: result, bookCount };
     }
+    // Fair chance of a goal in the first 10 minutes, from first-period over/under 0.5.
+    // Assumes goals are spread evenly over the period, so P(none in 10) = sqrt(P(none in 20)).
+    function calcFirst10(bookmakers) {
+      const over = [], under = [];
+      for (const bk of bookmakers || []) {
+        const outcomes = bk.markets?.find(m => m.key === 'alternate_totals_p1')?.outcomes || [];
+        const o = outcomes.find(x => x.name === 'Over' && x.point === 0.5);
+        const u = outcomes.find(x => x.name === 'Under' && x.point === 0.5);
+        if (!o || !u) continue;
+        const po = americanToImplied(o.price), pu = americanToImplied(u.price);
+        if (po + pu >= P1_MAX_VIG) continue;
+        over.push(po);
+        under.push(pu);
+      }
+      if (!over.length) return null;
+      const sum = a => a.reduce((x, y) => x + y, 0);
+      const scorelessPeriod = sum(under) / (sum(over) + sum(under));
+      const noGoal = Math.sqrt(scorelessPeriod);
+      return { goal: 1 - noGoal, noGoal, scorelessPeriod, bookCount: over.length };
+    }
+    function renderFirst10(r) {
+      if (!r) return '<div class="na">No usable first-period 0.5 line for this game.</div>';
+      const row = (label, p) => {
+        const a = impliedToAmerican(p);
+        return `<div class="market-row"><span class="team-name">${label}</span><span class="odds-val ${a > 0 ? 'pos' : 'neg'}">${formatAmerican(a)}<span class="pct">${formatPct(p)}</span></span></div>`;
+      };
+      return `<div class="market"><div class="market-label">First 10 minutes (estimate)</div><div class="market-rows">${row('1+ goals', r.goal)}${row('No goals', r.noGoal)}</div>
+        <div class="f10-note">From a ${formatPct(r.scorelessPeriod)} chance of a scoreless 1st period, ${r.bookCount} book${r.bookCount !== 1 ? 's' : ''}</div></div>`;
+    }
+    async function loadFirst10(id, el) {
+      const hit = first10Cache[id];
+      if (hit && Date.now() - hit.ts < CACHE_TTL) { el.innerHTML = renderFirst10(hit.result); return; }
+      el.textContent = 'Fetching first-period lines...';
+      try {
+        const json = await (await fetch(`/api/nhl/first-period/${id}`)).json();
+        if (json.error) { el.textContent = `Error: ${json.error}`; return; }
+        if (json.remaining) document.getElementById('status').textContent = `${json.remaining} credits remaining`;
+        const result = calcFirst10(json.data.bookmakers);
+        first10Cache[id] = { ts: Date.now(), result };
+        el.innerHTML = renderFirst10(result);
+      } catch(e) {
+        el.textContent = `Failed to fetch: ${e.message}`;
+      }
+    }
     function formatTime(iso) {
       const d = new Date(iso);
       return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' ' +
@@ -172,6 +222,7 @@
             <div class="market"><div class="market-label">Total (O/U)</div>${renderMarket(totals)}</div>
           </div>
           ${bookCount > 0 ? `<div class="books-count">Averaged across ${bookCount} book${bookCount !== 1 ? 's' : ''}</div>` : ''}
+          ${g.sport_key === 'icehockey_nhl' ? `<div class="f10"><button class="f10-btn" data-event="${g.id}">First 10 min goal (1 credit)</button></div>` : ''}
         </div>`;
       }
       content.innerHTML = html;
@@ -194,6 +245,10 @@
         document.getElementById('content').innerHTML = `<div class="error-msg">Failed to fetch: ${e.message}</div>`;
       }
     }
+    document.getElementById('content').addEventListener('click', e => {
+      const btn = e.target.closest('.f10-btn');
+      if (btn) loadFirst10(btn.dataset.event, btn.parentElement);
+    });
     document.querySelectorAll('.sport-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         document.querySelectorAll('.sport-btn').forEach(b => b.classList.remove('active'));
